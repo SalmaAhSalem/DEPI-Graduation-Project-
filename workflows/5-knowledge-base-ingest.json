@@ -1,0 +1,181 @@
+{
+  "name": "5 Knowledge Base Ingest",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "dc8c0edc-9d7f-414e-ad61-e3bb977d8886",
+      "name": "Start KB Refresh",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Edit/extend this list, then run the workflow again to refresh the knowledge base.\nconst entries = [\n {\n  \"title\": \"Revenue / sales (مبيعات, إيرادات)\",\n  \"content\": \"Revenue = SUM(revenue) in v_sales, where revenue = quantity x unit_price x (1 - discount), i.e. net of discount. Cancelled orders (status = 'cancelled') are excluded unless the user asks for them.\"\n },\n {\n  \"title\": \"Profit (ربح, صافي الربح)\",\n  \"content\": \"Profit = revenue - cost, where cost = quantity x the product's cost. Use the profit column of v_sales. Profit margin % = SUM(profit) / SUM(revenue) x 100, calculated in SQL.\"\n },\n {\n  \"title\": \"Orders / number of orders (عدد الطلبات)\",\n  \"content\": \"Number of orders = COUNT(DISTINCT order_id) from v_sales, because each order has several lines. Exclude cancelled orders unless asked.\"\n },\n {\n  \"title\": \"Average order value - AOV (متوسط قيمة الطلب)\",\n  \"content\": \"AOV = total revenue / number of distinct orders (non-cancelled). v_monthly_kpis already has avg_order_value per month.\"\n },\n {\n  \"title\": \"Units sold (الكمية المباعة)\",\n  \"content\": \"Units sold = SUM(quantity) over order lines of non-cancelled orders.\"\n },\n {\n  \"title\": \"Customers / active customers (العملاء, العملاء النشطين)\",\n  \"content\": \"An active customer in a period = a customer_id with at least one non-cancelled order in that period: COUNT(DISTINCT customer_id) from v_sales. Total registered customers = COUNT(*) from v_customers_safe.\"\n },\n {\n  \"title\": \"Cancelled orders (الطلبات الملغية)\",\n  \"content\": \"Orders with status = 'cancelled' (about 4% of orders). They are excluded from revenue, profit and order KPIs unless the user explicitly asks about cancellations.\"\n },\n {\n  \"title\": \"Gross vs net revenue\",\n  \"content\": \"Net revenue (the default) already subtracts the discount. Gross revenue = SUM(quantity x unit_price) before discount; discount amount = gross - net.\"\n },\n {\n  \"title\": \"Discount (الخصم)\",\n  \"content\": \"discount is a fraction per order line (0 = none, 0.05 = 5%, up to 0.15). Average discount % = AVG(discount) x 100.\"\n },\n {\n  \"title\": \"Regions (المناطق)\",\n  \"content\": \"Valid regions: Cairo, Alexandria, Giza, Delta, Upper Egypt (الصعيد). Country is always Egypt. Use the region column.\"\n },\n {\n  \"title\": \"Customer segments (الشرائح)\",\n  \"content\": \"Valid segments: Retail, SME, Enterprise. Use the segment column.\"\n },\n {\n  \"title\": \"Product categories (الفئات)\",\n  \"content\": \"Valid categories: Electronics, Home, Fashion, Sports, Office. Product margin per unit = list_price - cost (cost is about 60% of list price).\"\n },\n {\n  \"title\": \"Time periods (الفترات الزمنية)\",\n  \"content\": \"Quarter = calendar quarter (Q1 = Jan-Mar). 'Last quarter' = the previous full calendar quarter. 'Last N days' = order_date >= today - N days. Calendar year = fiscal year. Use the year, quarter, month and month_start columns of v_sales.\"\n },\n {\n  \"title\": \"Growth / change % (النمو, نسبة التغيير)\",\n  \"content\": \"Change % = (current - previous) / previous x 100, computed in SQL and rounded to 1 decimal. Compare equal-length periods (e.g. last 7 days vs the 7 days before).\"\n },\n {\n  \"title\": \"Top / best products (أفضل المنتجات)\",\n  \"content\": \"'Top' or 'best-selling' products are ranked by revenue unless the user says profit or units. Use LIMIT with the number the user asked for (default 5).\"\n },\n {\n  \"title\": \"Data availability (البيانات المتاحة)\",\n  \"content\": \"The sample dataset covers about the last 18 months up to today. Orders do not occur every single day, so prefer weekly, monthly or quarterly comparisons over daily ones.\"\n },\n {\n  \"title\": \"Privacy rules (الخصوصية)\",\n  \"content\": \"Customer names, phones and emails are NOT available and must never be requested or shown. Any request for personal data or any change/deletion of data is refused and logged.\"\n }\n];\nreturn [{ json: { entries } }];"
+      },
+      "id": "f8bcbedd-11e3-489f-9a5b-53db13666f68",
+      "name": "Business Glossary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ requests: $json.entries.map(e => ({ model: 'models/gemini-embedding-001', content: { parts: [{ text: e.title + ': ' + e.content }] }, taskType: 'RETRIEVAL_DOCUMENT', outputDimensionality: 768 })) }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "42880a99-995a-47ad-8b42-4bb22b8bfd1a",
+      "name": "Generate Embeddings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        448,
+        0
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "credentials": {
+        "googlePalmApi": {
+          "id": "P7bpFAbk0SyrNrDH",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const entries = $('Business Glossary').first().json.entries;\nconst emb = $json.embeddings;\nif (!Array.isArray(emb) || emb.length !== entries.length) throw new Error('Embedding response mismatch: ' + JSON.stringify($json).slice(0, 300));\nconst q = s => \"'\" + String(s).replace(/'/g, \"''\") + \"'\";\nconst vals = entries.map((e, i) => `(${q(e.title)}, ${q(e.content)}, ${q(JSON.stringify(emb[i].values))}::jsonb)`).join(',\\n');\nreturn [{ json: { n: entries.length, sql: 'WITH del AS (DELETE FROM kb_chunks) INSERT INTO kb_chunks(title, content, embedding) VALUES ' + vals + ' RETURNING id;' } }];"
+      },
+      "id": "2da42230-ae9b-412f-ae9a-8f9fc54b8e4f",
+      "name": "Validate & Build SQL",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}",
+        "options": {}
+      },
+      "id": "02d9a6e2-6dec-4f30-8737-5c42a24bd165",
+      "name": "Update Knowledge Base",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        880,
+        0
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "dmLNMz7O8ucACPSI",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Real verification: the INSERT ... RETURNING id returns one item per inserted row\nconst expected = $('Validate & Build SQL').first().json.n;\nconst inserted = $input.all().filter(i => i.json && i.json.id !== undefined).length;\nif (inserted !== expected) throw new Error(`Expected ${expected} knowledge-base rows, but inserted ${inserted}`);\nreturn [{ json: { status: 'Success', message: 'Knowledge Base updated successfully', expected_count: expected, inserted_count: inserted } }];"
+      },
+      "id": "be268e27-d4fe-4c9d-936c-f27944aa3a4f",
+      "name": "Verify KB Update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Start KB Refresh": {
+      "main": [
+        [
+          {
+            "node": "Business Glossary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Business Glossary": {
+      "main": [
+        [
+          {
+            "node": "Generate Embeddings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Embeddings": {
+      "main": [
+        [
+          {
+            "node": "Validate & Build SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate & Build SQL": {
+      "main": [
+        [
+          {
+            "node": "Update Knowledge Base",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Knowledge Base": {
+      "main": [
+        [
+          {
+            "node": "Verify KB Update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "lcK3SW7W3K3qgLao",
+    "timezone": "Africa/Cairo",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "6b68364b-5056-4b38-9374-266a9fc6bd75",
+  "meta": {
+    "instanceId": "dfe7b25917327334bded12bd4de16a2d323ceeac70cd3d3f2ea93c4d5b7ffba1"
+  },
+  "nodeGroups": [],
+  "id": "nE2K8ZhjrMEVXQ19",
+  "tags": []
+}

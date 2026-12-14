@@ -1,6 +1,6 @@
-# DEPI-Graduation-Project-
-TALK TO YOUR DATA ANALYST AI  AGENT 
-ر> Ask business questions in **Arabic or English**, and get back **verified numbers, a chart, and a plain-language explanation** — without writing a line of SQL.
+# 💬 Talk to Your Data — AI Data Analyst Agent
+
+> Ask business questions in **Arabic or English**, and get back **verified numbers, a chart, and a plain-language explanation** — without writing a line of SQL.
 
 An end-to-end automation built with **n8n + PostgreSQL + Google Gemini**. A manager types *"Show total revenue by region for the last 30 days"* in a web chat or in Slack; an AI agent writes the SQL, a security guard validates it, a read-only database role runs it, and every number in the final answer is checked against the query result before it is sent.
 
@@ -117,7 +117,7 @@ Results: `SELECT * FROM v_eval_runs;`
 
 ### Prerequisites
 - [n8n](https://n8n.io) (self-hosted or cloud)
-- PostgreSQL 
+- PostgreSQL (or Supabase)
 - Google Gemini API key
 - A Slack app (bot token + events) — optional if you only want the web chat
 
@@ -174,3 +174,11 @@ The user receives a written answer in their own language, a bar chart, the perio
 
 - Slide deck: [`docs/Talk_to_Your_Data_Workflow_Presentation.pptx`](docs/Talk_to_Your_Data_Workflow_Presentation.pptx)
 - ERD: [`docs/company_analytics_ERD.drawio`](docs/company_analytics_ERD.drawio)
+
+## 📜 License
+
+MIT — see [`LICENSE`](LICENSE).
+
+## 👤 Author
+
+**Your Name** — [GitHub](https://github.com/your-username) · [LinkedIn](https://linkedin.com/in/your-profile)

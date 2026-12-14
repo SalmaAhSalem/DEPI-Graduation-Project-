@@ -1,0 +1,217 @@
+{
+  "name": "1b - SQL Guard Tool (used by the AI Agent)",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "sql"
+            },
+            {
+              "name": "period"
+            },
+            {
+              "name": "chart_type"
+            },
+            {
+              "name": "label_col"
+            },
+            {
+              "name": "value_col"
+            },
+            {
+              "name": "title"
+            }
+          ]
+        }
+      },
+      "id": "b8b84f90-d8d5-4a9c-81aa-c19d5ce33c7a",
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -16,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// SQL Guard (tool side). The AI agent can ONLY reach the database through this guard.\nlet sql = String($json.sql || '').trim();\nconst sec = [];\nconst ALLOWED = ['v_sales', 'v_products', 'v_customers_safe', 'v_monthly_kpis'];\nif (!sql) sec.push('Empty query');\nif (sql) {\n  sql = sql.replace(/;\\s*$/, '');\n  const noStr = sql.toLowerCase().replace(/'[^']*'/g, \"''\");\n  if (!/^(select|with)\\b/.test(noStr)) sec.push('Only SELECT statements are allowed');\n  if (noStr.includes(';')) sec.push('Multiple statements are not allowed');\n  if (/--|\\/\\*/.test(noStr)) sec.push('Comments are not allowed');\n  const bad = noStr.match(/\\b(insert|update|delete|drop|alter|truncate|create|grant|revoke|copy|call|execute|merge|vacuum|analyze|refresh|lock|set|reset|do|into|pg_[a-z_]+|information_schema|current_setting|dblink|lo_[a-z]+)\\b/);\n  if (bad) sec.push('Forbidden keyword: ' + bad[1]);\n  const cleaned = noStr\n    .replace(/extract\\s*\\(\\s*\\w+\\s+from/g, 'extract(x,')\n    .replace(/(substring|trim)\\s*\\([^)]*\\)/g, '$1(x)');\n  const ctes = [...cleaned.matchAll(/(?:with|,)\\s*([a-z_]\\w*)\\s+as\\s*\\(/g)].map(m => m[1]);\n  const used = [...cleaned.matchAll(/\\b(?:from|join)\\s+([a-z_][\\w.]*)/g)].map(m => m[1].replace(/^public\\./, ''));\n  used.forEach(tb => { if (!ALLOWED.includes(tb) && !ctes.includes(tb)) sec.push('Table not allowed: ' + tb); });\n  if (!used.length) sec.push('No table referenced');\n  const m = noStr.match(/\\blimit\\s+(\\d+)\\s*$/);\n  if (!m) sql += ' LIMIT 200';\n  else if (parseInt(m[1], 10) > 200) sql = sql.replace(/\\blimit\\s+\\d+\\s*$/i, 'LIMIT 200');\n}\nconst ct = String($json.chart_type || 'none').toLowerCase();\nconst chart = ['line', 'bar', 'pie'].includes(ct) && $json.label_col && $json.value_col\n  ? { type: ct, label_col: String($json.label_col), value_col: String($json.value_col) } : { type: 'none' };\nreturn [{ json: { allowed: sec.length === 0, block_reason: sec.join('; '), sql, period: String($json.period || ''), chart, title: String($json.title || '') } }];"
+      },
+      "id": "9758b874-75cd-40fc-bd34-ad696dca807c",
+      "name": "SQL Guard",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "9bac5903-bcee-4270-85a9-5834bdb923d9",
+              "leftValue": "={{ $json.allowed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "9f078e26-a11b-4606-b068-6ea6d4bf5577",
+      "name": "Guard OK?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        448,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $('SQL Guard').first().json.sql }}",
+        "options": {}
+      },
+      "id": "40531cda-f3ce-488a-be12-6a5465408068",
+      "name": "Run SQL (read-only role)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        672,
+        160
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "9IxdDlJQn8rhDco8",
+          "name": "Postgres account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const g = $('SQL Guard').first().json;\nconst items = $input.all().map(i => i.json);\nlet error = null;\nif (items.length && items[0].error) { const e = items[0].error; error = typeof e === 'string' ? e : (e.message || JSON.stringify(e)); }\nconst rows = error ? [] : items.filter(r => Object.keys(r).length > 0);\nreturn [{ json: {\n  ok: !error, blocked: false,\n  error: error ? 'SQL error: ' + error + ' -> fix the query and call run_sql again (at most 2 retries).' : null,\n  sql: g.sql, period: g.period, chart: g.chart, title: g.title,\n  row_count: rows.length, columns: Object.keys(rows[0] || {}), rows: rows.slice(0, 50), truncated: rows.length > 50\n} }];"
+      },
+      "id": "af7aab14-0e49-4770-b60d-b3ef4dc06701",
+      "name": "Format Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        896,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const g = $('SQL Guard').first().json;\nreturn [{ json: { ok: false, blocked: true, reason: g.block_reason, block_reason: g.block_reason, sql: g.sql,\n  instruction: 'BLOCKED by the security guard. Do NOT retry, rephrase or work around it. Tell the user politely that you cannot do this.' } }];"
+      },
+      "id": "0cc70cde-da7f-4932-a579-0580905f8a9f",
+      "name": "Blocked Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        384
+      ]
+    },
+    {
+      "parameters": {
+        "content": "TOOL used by the AI Agent (workflow 1c).\nThe agent never touches the database directly: every query passes this guard (SELECT only, 4 allowed views, LIMIT 200) and runs with the READ-ONLY database role.\nThis workflow has no write access and no Slack/log nodes by design (least privilege). Logging + escalation happen in 1c.",
+        "height": 170,
+        "width": 520,
+        "color": 4
+      },
+      "id": "c44ca89b-e83c-498e-b0d9-b44890759aa2",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -16
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "SQL Guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "SQL Guard": {
+      "main": [
+        [
+          {
+            "node": "Guard OK?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guard OK?": {
+      "main": [
+        [
+          {
+            "node": "Run SQL (read-only role)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Blocked Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run SQL (read-only role)": {
+      "main": [
+        [
+          {
+            "node": "Format Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d217ae00-1af7-4acd-965b-bd037381cea1",
+  "meta": {
+    "instanceId": "dfe7b25917327334bded12bd4de16a2d323ceeac70cd3d3f2ea93c4d5b7ffba1"
+  },
+  "nodeGroups": [],
+  "id": "S6OQJAcsHyPMtku1",
+  "tags": []
+}

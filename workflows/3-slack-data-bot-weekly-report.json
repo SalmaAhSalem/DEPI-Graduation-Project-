@@ -1,0 +1,473 @@
+{
+  "name": "3Slack Data Bot + weekly report",
+  "nodes": [
+    {
+      "parameters": {
+        "trigger": [
+          "any_event"
+        ],
+        "watchWorkspace": true,
+        "options": {}
+      },
+      "id": "fba90795-0060-44ae-8771-b56e0fb322dc",
+      "name": "Slack Trigger",
+      "type": "n8n-nodes-base.slackTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1152,
+        80
+      ],
+      "webhookId": "2a496527-1306-4210-8cae-71bc162bb075",
+      "credentials": {
+        "slackApi": {
+          "id": "MnUxNi6c6tP7q6XJ",
+          "name": "Slack account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// SECURITY: optional channel allow-list (empty = every channel the bot is in)\nconst ALLOWED_CHANNELS = ['C0CQTB971GU'];\nconst e = $json;\nif (e.type !== 'message' || e.subtype || e.bot_id || !e.text) return [];\nif (ALLOWED_CHANNELS.length && !ALLOWED_CHANNELS.includes(e.channel)) return [];\nconst q = String(e.text).replace(/<@[A-Z0-9]+>/g, '').trim();\nif (!q) return [];\nreturn [{ json: {\n  question: q.slice(0, 500),\n  session_id: `slack-${e.channel}-${e.user}`,\n  channel: 'slack', user_id: e.user,\n  slack_channel: e.channel, thread_ts: e.thread_ts || e.ts\n}}];"
+      },
+      "id": "6b944288-419a-4e8b-8b6a-c1fe738b191f",
+      "name": "Prepare Slack Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -880,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "2TD5qIoeVAS3w9jL",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/2TD5qIoeVAS3w9jL",
+          "cachedResultName": "1c - Data Analyst AI Agent final"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "9f37e4bf-f4e1-4c64-beef-b81898dafb84",
+      "name": "Run Agent (Workflow 1c)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -640,
+        80
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $json;\nconst p = $('Prepare Slack Input').first().json;\nconst md = s => String(s || '').replace(/^\\s*[\\*\\-]\\s+/gm, '• ').replace(/\\*\\*(.+?)\\*\\*/g, '*$1*');\nconst answer = (d.error && !d.answer) ? 'حدث خطأ داخلي، يُرجى المحاولة مرة أخرى.' : md(d.answer);\nconst blocks = [{ type: 'section', text: { type: 'mrkdwn', text: answer.slice(0, 2900) } }];\nif (d.chart_url) blocks.push({ type: 'image', image_url: d.chart_url, alt_text: 'chart' });\nif (d.sql) {\n  blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `📅 *Period:* ${d.period}   |   📄 *Rows:* ${d.row_count}` }] });\n  blocks.push({ type: 'section', text: { type: 'mrkdwn', text: '```' + String(d.sql).slice(0, 2500) + '```' } });\n}\nreturn [{ json: { channel: p.slack_channel, thread_ts: p.thread_ts, text: answer.slice(0, 300), blocks } }];"
+      },
+      "id": "b39e94ec-5ec5-4698-be7e-d79041f583a8",
+      "name": "Build Slack Blocks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -400,
+        80
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $json.channel }}",
+          "mode": "id"
+        },
+        "messageType": "block",
+        "blocksUi": "={{ JSON.stringify({ blocks: $json.blocks }) }}",
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false,
+          "thread_ts": {
+            "replyValues": {
+              "thread_ts": "={{ $json.thread_ts }}"
+            }
+          }
+        }
+      },
+      "id": "0f45e302-405c-4906-be5c-315614b166c9",
+      "name": "Slack - Reply",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        -160,
+        80
+      ],
+      "webhookId": "97d082e7-9b4c-4a45-b364-ab9035deab16",
+      "credentials": {
+        "slackApi": {
+          "id": "MnUxNi6c6tP7q6XJ",
+          "name": "Slack account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "91790528-fa9c-460b-889a-8f1c49d8a689",
+      "name": "Monday 09:00 Schedule",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1120,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const qs = [\n  'Total revenue, profit and number of orders for the last 7 days compared with the 7 days before',\n  'Top 5 products by revenue in the last 30 days',\n  'Show a bar chart of revenue by region for the last 30 days',\n  'Show a line chart of monthly revenue for the last 6 months'\n];\nreturn qs.map((q, i) => ({ json: { question: q, session_id: 'digest-' + i, channel: 'digest', user_id: 'scheduler' } }));"
+      },
+      "id": "4485e55d-3c54-45d1-96a8-fb814844dc12",
+      "name": "Digest Questions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -880,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "2TD5qIoeVAS3w9jL",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/2TD5qIoeVAS3w9jL",
+          "cachedResultName": "1c - Data Analyst AI Agent final"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "2dc44479-248d-4d47-b4ca-a24dbf5ee168",
+      "name": "Run Core Engine (Digest)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        -400,
+        528
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const CHANNEL = 'C0CQQBDJQRL';\nconst md = s => String(s || '').replace(/^\\s*[\\*\\-]\\s+/gm, '• ').replace(/\\*\\*(.+?)\\*\\*/g, '*$1*');\nconst qs = $('Digest Questions').all().map(i => i.json.question);\nconst blocks = [{ type: 'header', text: { type: 'plain_text', text: '📊 Monday KPI Digest — ' + new Date().toISOString().slice(0, 10) } }];\n$input.all().forEach((it, i) => {\n  const d = it.json;\n  blocks.push({ type: 'divider' });\n  blocks.push({ type: 'section', text: { type: 'mrkdwn', text: `*${qs[i] || ''}*\\n${d.error ? 'n/a' : md(d.answer)}`.slice(0, 2900) } });\n  if (d.chart_url) blocks.push({ type: 'image', image_url: d.chart_url, alt_text: 'chart' });\n  if (d.period) blocks.push({ type: 'context', elements: [{ type: 'mrkdwn', text: `📅 ${d.period}  |  rows: ${d.row_count}` }] });\n});\n// ---- formatted HTML report (the weekly FILE)\nconst esc = t => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst fmt = t => esc(t).replace(/\\*\\*(.+?)\\*\\*/g, '<b>$1</b>').replace(/\\*(.+?)\\*/g, '<b>$1</b>').replace(/\\n/g, '<br>');\nconst day = new Date().toISOString().slice(0, 10);\nlet body = '';\n$input.all().forEach((it, i) => {\n  const d = it.json;\n  body += '<section><h2>' + esc(qs[i] || '') + '</h2><p>' + (d.error ? 'n/a' : fmt(d.answer)) + '</p>'\n    + (d.chart_url ? '<img src=\"' + esc(d.chart_url) + '\" alt=\"chart\">' : '')\n    + (d.period ? '<div class=\"meta\">Period: ' + esc(d.period) + ' &nbsp;|&nbsp; rows: ' + esc(d.row_count) + '</div>' : '')\n    + (d.sql ? '<pre>' + esc(d.sql) + '</pre>' : '') + '</section>';\n});\nconst report_html = '<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Weekly KPI Report ' + day + '</title><style>'\n  + 'body{font-family:Segoe UI,Arial,sans-serif;background:#f4f6fb;color:#1f2937;margin:0;padding:24px}'\n  + '.wrap{max-width:860px;margin:auto}h1{margin:0 0 4px}.sub{color:#6b7280;margin-bottom:20px}'\n  + 'section{background:#fff;border-radius:12px;padding:18px 22px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,.08)}'\n  + 'h2{font-size:16px;margin:0 0 8px;color:#4f46e5}img{max-width:100%;margin-top:8px}.meta{color:#6b7280;font-size:12px;margin-top:8px}'\n  + 'pre{background:#0f172a;color:#e2e8f0;padding:10px;border-radius:8px;overflow:auto;font-size:12px}</style></head><body><div class=\"wrap\">'\n  + '<h1>📊 Weekly KPI Report</h1><div class=\"sub\">Generated automatically on ' + day + ' - every figure comes from a logged SQL query.</div>' + body + '</div></body></html>';\nreturn [{ json: { channel: CHANNEL, text: '📊 Monday KPI Digest', blocks: blocks.slice(0, 50), report_html, report_name: 'weekly-kpi-report-' + day + '.html' } }];"
+      },
+      "id": "bae253e6-997c-41a3-8409-0bdcbb420b7c",
+      "name": "Build Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -160,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQQBDJQRL",
+          "mode": "id"
+        },
+        "messageType": "block",
+        "blocksUi": "={{ JSON.stringify({ blocks: $json.blocks }) }}",
+        "text": "={{ $json.text }}",
+        "otherOptions": {
+          "includeLinkToWorkflow": false
+        }
+      },
+      "id": "b24edbfd-562a-4e20-a619-50cd2757ae3a",
+      "name": "Slack - Post Digest",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        80,
+        336
+      ],
+      "webhookId": "da73fcaf-d77d-497b-b969-9157ff006974",
+      "credentials": {
+        "slackApi": {
+          "id": "MnUxNi6c6tP7q6XJ",
+          "name": "Slack account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "d38bba05-60eb-4540-979c-1f8a4fb5bde2",
+      "name": "Loop Over Questions",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        -640,
+        432
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 3
+      },
+      "id": "a027384c-164a-4e63-99df-b944a887708b",
+      "name": "Wait 3s (rate limit)",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -160,
+        528
+      ],
+      "webhookId": "5001a4d6-adb7-40a7-8d4f-22a739d3c9b7"
+    },
+    {
+      "parameters": {
+        "jsCode": "// turn the HTML into a real file (binary) for Slack\nconst d = $('Build Digest').first().json;\nconst bin = await this.helpers.prepareBinaryData(Buffer.from(d.report_html, 'utf8'), d.report_name, 'text/html');\nreturn [{ json: { report_name: d.report_name, channel: d.channel }, binary: { data: bin } }];"
+      },
+      "id": "b53c6860-121b-4f7d-a9d9-9514a7ae3555",
+      "name": "Make Report File",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        320,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "options": {
+          "channelId": [
+            "C0CQQBDJQRL"
+          ],
+          "fileName": "weekly-kpi-report.html",
+          "initialComment": "📎 Weekly KPI report (HTML file)"
+        }
+      },
+      "id": "65f4c901-5015-4736-82fc-2d7bf39357f7",
+      "name": "Slack - Upload Report File",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        560,
+        336
+      ],
+      "webhookId": "8a606d30-93db-4ebf-8cde-57c8f0bc7296",
+      "credentials": {
+        "slackApi": {
+          "id": "MnUxNi6c6tP7q6XJ",
+          "name": "Slack account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "v2: replace BOTH placeholders REPLACE_WITH_SLACK_CHANNEL_ID (Build Digest code + Slack - Upload Report File). The digest also produces an HTML report file.",
+        "height": 120,
+        "width": 420,
+        "color": 2
+      },
+      "id": "182ec0b1-1a67-40fd-9730-ddb8ea949886",
+      "name": "Note 3de1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Slack Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prepare Slack Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Slack Input": {
+      "main": [
+        [
+          {
+            "node": "Run Agent (Workflow 1c)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Agent (Workflow 1c)": {
+      "main": [
+        [
+          {
+            "node": "Build Slack Blocks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Slack Blocks": {
+      "main": [
+        [
+          {
+            "node": "Slack - Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Monday 09:00 Schedule": {
+      "main": [
+        [
+          {
+            "node": "Digest Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Digest Questions": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Core Engine (Digest)": {
+      "main": [
+        [
+          {
+            "node": "Wait 3s (rate limit)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Digest": {
+      "main": [
+        [
+          {
+            "node": "Slack - Post Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Questions": {
+      "main": [
+        [
+          {
+            "node": "Build Digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Run Core Engine (Digest)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 3s (rate limit)": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Slack - Post Digest": {
+      "main": [
+        [
+          {
+            "node": "Make Report File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Make Report File": {
+      "main": [
+        [
+          {
+            "node": "Slack - Upload Report File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "lcK3SW7W3K3qgLao",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "timezone": "Africa/Cairo"
+  },
+  "versionId": "8ec988bc-8038-4d08-bad8-c55e83981e47",
+  "meta": {
+    "instanceId": "dfe7b25917327334bded12bd4de16a2d323ceeac70cd3d3f2ea93c4d5b7ffba1"
+  },
+  "nodeGroups": [],
+  "id": "5YHfmwPiC8DOzlGw",
+  "tags": []
+}

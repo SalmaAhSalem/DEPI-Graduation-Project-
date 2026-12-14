@@ -1,0 +1,346 @@
+{
+  "name": "2 --Web Chat UI (Webhook + Popular Questions + Dashboard)",
+  "nodes": [
+    {
+      "parameters": {
+        "path": "chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "94ef96e2-6795-4a9b-85c2-1a924cf8160a",
+      "name": "Webhook - Chat Page",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        272
+      ],
+      "webhookId": "c990522d-6329-43ef-af0d-135f02cc4b69"
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\" data-theme=\"light\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Talk to Your Data</title>\n<style>\n:root{--bg:#f5f6fa;--p:#ffffff;--p2:#f0f2f7;--ln:#e1e5ee;--tx:#0f172a;--mu:#64748b;--ac:#2f6df6;--ac2:#7a4dff;--bad:#dc2626}\n[data-theme=dark]{--bg:#000000;--p:#111111;--p2:#1b1b1b;--ln:#2b2b2b;--tx:#f3f4f6;--mu:#9ca3af}\n*{box-sizing:border-box}\nhtml,body{height:100%}\nbody{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--tx);font-family:'Segoe UI',Tahoma,Arial,sans-serif;font-size:14px}\nheader{display:flex;align-items:center;gap:12px;padding:10px 18px;background:var(--p);border-bottom:1px solid var(--ln);flex-wrap:wrap}\n.logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(135deg,var(--ac),var(--ac2));display:grid;place-items:center;font-size:19px;flex:none}\n.ttl h1{font-size:17px;margin:0}.ttl small{display:block;color:var(--mu);font-size:12px;margin-top:2px}\n.sp{flex:1}\n.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}\nselect{background:var(--p2);color:var(--tx);border:1px solid var(--ln);border-radius:10px;padding:8px 10px;font-family:inherit;font-size:13px;cursor:pointer;outline:none}\n.tab{background:transparent;border:1px solid var(--ln);color:var(--mu);padding:8px 14px;border-radius:10px;cursor:pointer;font-size:13px;font-family:inherit}\n.tab.on{background:var(--ac);border-color:var(--ac);color:#fff}\nmain{flex:1;display:flex;min-height:0}\naside{width:300px;flex:none;background:var(--p);border-inline-end:1px solid var(--ln);padding:16px;overflow:auto}\naside h3{font-size:13px;color:var(--mu);margin:0 0 12px;font-weight:600}\n.q{display:block;width:100%;text-align:start;background:var(--p2);color:var(--tx);border:1px solid var(--ln);padding:10px 12px;border-radius:10px;margin-bottom:8px;cursor:pointer;font-size:13px;line-height:1.6;font-family:inherit;transition:.15s}\n.q:hover{border-color:var(--ac);transform:translateY(-1px)}\n.view{flex:1;min-width:0;min-height:0;display:none;flex-direction:column}.view.on{display:flex}\n#v-dash{overflow:auto}\n#msgs{flex:1;min-height:0;overflow:auto;padding:20px;display:flex;flex-direction:column;gap:14px}\n.m{max-width:min(860px,100%);padding:12px 16px;border-radius:14px;line-height:1.9;white-space:pre-wrap;word-break:break-word}\n.u{background:var(--ac);color:#fff}\n[dir=rtl] .u{align-self:flex-start}[dir=ltr] .u{align-self:flex-end}\n.b{background:var(--p);border:1px solid var(--ln);width:min(860px,100%)}\n[dir=rtl] .b{align-self:flex-end}[dir=ltr] .b{align-self:flex-start}\n.b.blk{border-color:var(--bad)}\n.chart{display:block;width:100%;max-width:600px;height:auto;border-radius:10px;margin-top:10px;background:#fff;border:1px solid var(--ln)}\n.tw{overflow:auto;margin-top:10px;max-height:260px;border:1px solid var(--ln);border-radius:10px}\n.tb{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}\n.tb th,.tb td{padding:7px 12px;border-bottom:1px solid var(--ln);text-align:start}.tb th{background:var(--p2);color:var(--mu);position:sticky;top:0}\n.dt{margin-top:10px;font-size:12px;color:var(--mu)}.dt summary{cursor:pointer}\n.meta{margin:8px 0}.sql{direction:ltr;text-align:left;background:var(--p2);border:1px solid var(--ln);border-radius:8px;padding:10px;overflow:auto;white-space:pre-wrap;margin:0;color:var(--tx)}\n.dots{color:var(--mu);animation:bl 1.2s infinite}@keyframes bl{50%{opacity:.35}}\n.bar{display:flex;gap:10px;padding:14px 18px;border-top:1px solid var(--ln);background:var(--p);flex:none}\n#inp{flex:1;min-width:0;background:var(--p2);border:1px solid var(--ln);color:var(--tx);border-radius:11px;padding:12px 14px;font-size:14px;font-family:inherit;outline:none}\n#inp:focus{border-color:var(--ac)}\n#go{background:linear-gradient(135deg,var(--ac),var(--ac2));border:0;color:#fff;border-radius:11px;padding:0 22px;font-size:14px;cursor:pointer;font-family:inherit}\n#go:disabled{opacity:.5;cursor:wait}\n.dwrap{padding:20px;flex:none}\n.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.top h2{margin:0;font-size:16px}\n#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;align-items:start}\n.card{background:var(--p);border:1px solid var(--ln);border-radius:14px;padding:16px;overflow:hidden;min-width:0}\n.card h4{margin:0 0 10px;font-size:14px}.card .ans{font-size:13px;line-height:1.8;white-space:pre-wrap}\n.card .chart{max-width:100%}\n@media(max-width:820px){main{flex-direction:column}aside{width:100%;max-height:150px;border-inline-end:0;border-bottom:1px solid var(--ln)}}\n</style></head><body>\n<header>\n<div class=\"logo\">📊</div>\n<div class=\"ttl\"><h1 data-i=\"title\"></h1><small data-i=\"sub\"></small></div>\n<span class=\"sp\"></span>\n<div class=\"ctl\">\n<select id=\"theme\" onchange=\"setTheme(this.value)\"><option value=\"light\" data-i=\"light\"></option><option value=\"dark\" data-i=\"dark\"></option></select>\n<select id=\"lang\" onchange=\"setLang(this.value)\"><option value=\"ar\">🇪🇬 العربية</option><option value=\"en\">🇬🇧 English</option></select>\n<button class=\"tab on\" id=\"t-chat\" onclick=\"show('chat')\" data-i=\"tabChat\"></button>\n<button class=\"tab\" id=\"t-dash\" onclick=\"show('dash')\" data-i=\"tabDash\"></button>\n</div>\n</header>\n<main>\n<aside><h3 data-i=\"popular\"></h3><div id=\"qs\"></div></aside>\n<section class=\"view on\" id=\"v-chat\"><div id=\"msgs\"></div>\n<div class=\"bar\"><input id=\"inp\" data-ph=\"ph\" onkeydown=\"if(event.key==='Enter')send()\"><button id=\"go\" onclick=\"send()\" data-i=\"send\"></button></div></section>\n<section class=\"view\" id=\"v-dash\"><div class=\"dwrap\"><div class=\"top\"><h2 data-i=\"dashTitle\"></h2><button class=\"tab\" onclick=\"loadDash()\" data-i=\"refresh\"></button></div><div id=\"grid\"></div></div></section>\n</main>\n<script>\nvar u=location.href.split('?')[0].split('#')[0];if(u.endsWith('/'))u=u.slice(0,-1);\nvar API=u+'/ask'; var KEY='CHANGE_ME_KEY';\nvar SID=Math.random().toString(36).slice(2,10);\nvar busy=false,dashLoaded=false,started=false,welcomeEl=null,cur='chat';\nvar T={\nar:{title:'اتكلم مع بياناتك',sub:'اسأل بالعربي أو English',light:'☀️ فاتح',dark:'🌙 داكن',tabChat:'💬 الشات',tabDash:'📈 لوحة المؤشرات',popular:'⭐ أسئلة مشهورة — دوس وهتاخد النتيجة',ph:'اكتب سؤالك عن المبيعات أو العملاء أو المنتجات ...',send:'إرسال ➤',dashTitle:'📈 لوحة المؤشرات',refresh:'🔄 تحديث',think:'بفكر وبجيب الداتا ...',load:'بيتحمل ...',err:'⚠️ حصلت مشكلة في الاتصال: ',det:'🔎 التفاصيل (الاستعلام والفترة)',per:'📅 الفترة: ',rows:'📄 عدد الصفوف: ',welcome:'أهلاً! 👋 أنا مساعد البيانات بتاعك. اسألني عن المبيعات أو المنتجات أو العملاء، وأنا هجيبلك الأرقام وأشرحهالك وأرسملك رسم بياني لو حابب. جرّب واحد من الأسئلة اللي على الجنب 👈'},\nen:{title:'Talk to Your Data',sub:'Ask in English or Arabic',light:'☀️ Light',dark:'🌙 Dark',tabChat:'💬 Chat',tabDash:'📈 Dashboard',popular:'⭐ Popular questions — click to get the answer',ph:'Ask about sales, customers or products ...',send:'Send ➤',dashTitle:'📈 KPI Dashboard',refresh:'🔄 Refresh',think:'Thinking and fetching the data ...',load:'Loading ...',err:'⚠️ Connection problem: ',det:'🔎 Details (query and period)',per:'📅 Period: ',rows:'📄 Rows: ',welcome:\"Hi! 👋 I'm your data assistant. Ask me about sales, products or customers - I'll get the numbers, explain them and draw a chart if you like. Try one of the popular questions.\"}};\nvar QS={\nar:['إجمالي المبيعات والأرباح الشهر ده كام؟','أعلى 5 منتجات من حيث الأرباح','اعملي رسم بياني لمبيعات كل منطقة','قارنلي مبيعات الربع الحالي بالربع اللي فات','اعرضلي رسم خطي للإيرادات الشهرية آخر 12 شهر','توزيع المبيعات على فئات المنتجات (pie chart)','متوسط قيمة الطلب لكل segment','عدد العملاء الجدد في كل شهر آخر 6 شهور','أكتر 5 دول من حيث الإيرادات','أنا أقدر أسألك عن إيه؟'],\nen:['What are total sales and profit this month?','Top 5 products by profit','Draw a bar chart of sales by region','Compare this quarter sales with last quarter','Show a line chart of monthly revenue for the last 12 months','Sales share by product category (pie chart)','Average order value per segment','New customers per month for the last 6 months','Top 5 countries by revenue','What can I ask you?']};\nvar DASH={\nar:[{t:'💰 الإيرادات حسب المنطقة',q:'اعملي رسم بياني عمودي لإجمالي الإيرادات حسب المنطقة'},{t:'📅 الإيرادات الشهرية (آخر 12 شهر)',q:'اعملي رسم خطي للإيرادات الشهرية آخر 12 شهر'},{t:'🧩 المبيعات حسب الفئة',q:'اعملي رسم دائري لتوزيع الإيرادات على فئات المنتجات'},{t:'🏆 أعلى 5 منتجات ربحًا',q:'اعملي رسم عمودي لأعلى 5 منتجات من حيث الأرباح'}],\nen:[{t:'💰 Revenue by region',q:'Show a bar chart of total revenue by region'},{t:'📅 Monthly revenue (last 12 months)',q:'Show a line chart of monthly revenue for the last 12 months'},{t:'🧩 Sales by category',q:'Show a pie chart of revenue by product category'},{t:'🏆 Top 5 products by profit',q:'Show a bar chart of the top 5 products by profit'}]};\nvar L=pref('lang','ar'),TH=pref('theme','light');\nfunction pref(k,d){try{return localStorage.getItem('dc_'+k)||d}catch(e){return d}}\nfunction keep(k,v){try{localStorage.setItem('dc_'+k,v)}catch(e){}}\nfunction $(i){return document.getElementById(i)}\nfunction el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e}\nfunction tr(){var d=document.documentElement;d.lang=L;d.dir=L==='ar'?'rtl':'ltr';d.setAttribute('data-theme',TH);\n document.querySelectorAll('[data-i]').forEach(function(n){n.textContent=T[L][n.getAttribute('data-i')]});\n document.querySelectorAll('[data-ph]').forEach(function(n){n.placeholder=T[L][n.getAttribute('data-ph')]});\n $('theme').value=TH;$('lang').value=L;\n var qs=$('qs');qs.textContent='';QS[L].forEach(function(q){var b=el('button','q',q);b.onclick=function(){send(q)};qs.appendChild(b)});\n if(welcomeEl&&!started)welcomeEl.textContent=T[L].welcome}\nfunction setTheme(v){TH=v;keep('theme',v);document.documentElement.setAttribute('data-theme',v)}\nfunction setLang(v){L=v;keep('lang',v);tr();dashLoaded=false;if(cur==='dash')loadDash()}\nfunction rich(box,text){String(text||'').split('**').forEach(function(p,i){if(i%2){box.appendChild(el('b','',p))}else box.appendChild(document.createTextNode(p))})}\nfunction call(q,sid){return fetch(API+'?q='+encodeURIComponent(q)+'&sid='+encodeURIComponent(sid)+'&lang='+L+'&k='+encodeURIComponent(KEY)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})}\nfunction tbl(d){if(!d.rows||!d.rows.length||!d.columns)return null;var t=el('table','tb'),h=el('tr');d.columns.forEach(function(c){h.appendChild(el('th','',c))});t.appendChild(h);d.rows.slice(0,10).forEach(function(r){var tr_=el('tr');d.columns.forEach(function(c){var v=r[c];if(typeof v==='string'&&v.length>10&&v.charAt(10)==='T')v=v.slice(0,10);tr_.appendChild(el('td','',v===null||v===undefined?'':String(v)))});t.appendChild(tr_)});var w=el('div','tw');w.appendChild(t);return w}\nfunction render(box,d,compact){\n var a=el('div','ans');rich(a,d.answer);box.appendChild(a);\n if(d.chart_url){var im=el('img','chart');im.src=d.chart_url;im.alt='chart';box.appendChild(im)}\n if(!compact){var t=tbl(d);if(t)box.appendChild(t)}\n if(d.sql){var dt=el('details','dt');dt.appendChild(el('summary','',T[L].det));dt.appendChild(el('div','meta',T[L].per+(d.period||'-')+'   |   '+T[L].rows+(d.row_count||0)));dt.appendChild(el('pre','sql',d.sql));box.appendChild(dt)}\n if(d.blocked)box.classList.add('blk')\n}\nfunction addMsg(cls,txt){var m=el('div','m '+cls);if(txt)m.textContent=txt;$('msgs').appendChild(m);$('msgs').scrollTop=$('msgs').scrollHeight;return m}\nfunction send(q){\n q=(q||$('inp').value).trim();if(!q||busy)return;show('chat');$('inp').value='';busy=true;started=true;$('go').disabled=true;\n addMsg('u',q);var b=addMsg('b');b.appendChild(el('span','dots',T[L].think));\n call(q,SID).then(function(d){b.textContent='';render(b,d,false)}).catch(function(e){b.textContent=T[L].err+e.message;b.classList.add('blk')}).finally(function(){busy=false;$('go').disabled=false;$('msgs').scrollTop=$('msgs').scrollHeight})\n}\nfunction show(v){cur=v;['chat','dash'].forEach(function(x){$('v-'+x).classList.toggle('on',x===v);$('t-'+x).classList.toggle('on',x===v)});if(v==='dash'&&!dashLoaded)loadDash()}\nfunction loadDash(){\n dashLoaded=true;var g=$('grid');g.textContent='';var chain=Promise.resolve();var lang=L;\n DASH[lang].forEach(function(x,i){var c=el('div','card');c.appendChild(el('h4','',x.t));var body=el('div','');body.appendChild(el('span','dots',T[lang].load));c.appendChild(body);g.appendChild(c);\n  chain=chain.then(function(){if(lang!==L)return;return call(x.q,'dash'+i+'-'+SID).then(function(d){body.textContent='';render(body,d,true)}).catch(function(e){body.textContent='⚠️ '+e.message})})})\n}\nwelcomeEl=addMsg('b','');tr();\n</script></body></html>",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "text/html; charset=utf-8"
+              }
+            ]
+          }
+        }
+      },
+      "id": "c5f90d05-58c8-4111-b653-6d3f1b8b5d7c",
+      "name": "Respond - HTML Page",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        240,
+        272
+      ]
+    },
+    {
+      "parameters": {
+        "path": "chat/ask",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "3993730c-57c1-48cd-ae35-862727cf5cdf",
+      "name": "Webhook - Ask",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        592
+      ],
+      "webhookId": "c61f50e1-967e-4db0-9d26-aef9d22f671e"
+    },
+    {
+      "parameters": {
+        "jsCode": "// SECURITY: shared key (must match KEY in the page) + input sanitising\nconst API_KEY = 'CHANGE_ME_KEY';\nconst q = String($json.query.q || '').trim().slice(0, 500);\nconst sid = String($json.query.sid || 'anon').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 64);\nconst lang = ['ar', 'en'].includes($json.query.lang) ? $json.query.lang : 'auto';\nconst auth_ok = String($json.query.k || '') === API_KEY;\nreturn [{ json: { question: q || 'help', session_id: 'web-' + sid, channel: 'web', user_id: 'web-' + sid, lang, auth_ok } }];"
+      },
+      "id": "b8fae484-d408-4e43-be3c-830f0347b5da",
+      "name": "Prepare Input",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "workflowId": {
+          "__rl": true,
+          "value": "2TD5qIoeVAS3w9jL",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/2TD5qIoeVAS3w9jL",
+          "cachedResultName": "1c - Data Analyst AI Agent final"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "id": "bec03bab-9ead-4ff1-9f74-20a45dcc33df",
+      "name": "Run Agent (Workflow 1c)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.2,
+      "position": [
+        1184,
+        592
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify($json.error ? { ok: false, answer: 'حصل خطأ داخلي، جرّب تاني.', blocked: true } : $json) }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "a0133df9-9a1b-4ee6-8f87-0d5b87bc1dd5",
+      "name": "Respond - JSON",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1424,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 02 - Web Chat\n1. In **Run Core Engine** pick Workflow 01.\n2. Publish this workflow.\n3. Open: `http://localhost:5679/webhook/chat`\n ",
+        "height": 220,
+        "width": 520
+      },
+      "id": "0153bc6c-ab0d-46a0-a24b-5a3983425bbd",
+      "name": "Note bf3b",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -64,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT COUNT(*) FILTER (WHERE session_id = $1)::int AS per_session, COUNT(*)::int AS total FROM query_log WHERE channel = 'web' AND attempt = 1 AND created_at > now() - interval '1 minute';",
+        "options": {
+          "queryReplacement": "={{ [ $json.session_id ] }}"
+        }
+      },
+      "id": "71a46c5a-31f8-4f64-9596-b9d15b115544",
+      "name": "Rate Limit Check",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        480,
+        592
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "nqYFYJ1Hc2fytQ3Q",
+          "name": "Postgres account 3"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// SECURITY: auth + rate limit (per session and global, per minute)\nconst p = $('Prepare Input').first().json;\nconst r = $input.first().json;\nconst PER_SESSION = 8, TOTAL = 40;\nlet reason = '';\nif (!p.auth_ok) reason = 'unauthorized';\nelse if (Number(r.per_session || 0) >= PER_SESSION || Number(r.total || 0) >= TOTAL) reason = 'rate_limited';\nreturn [{ json: { ...p, allow: reason === '', reason } }];"
+      },
+      "id": "c1ecb1e5-48bf-49e0-b984-edb0a509ae1a",
+      "name": "Gate",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "57e2e5b5-303c-41b1-b1bd-edac647e00fe",
+              "leftValue": "={{ $json.allow }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "f86a4d27-a32f-4add-8c73-26859fea86a9",
+      "name": "Allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        928,
+        592
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ ok: false, blocked: true, answer: $json.reason === 'unauthorized' ? 'Unauthorized.' : 'طلبات كتير في وقت قصير، استنى دقيقة وجرّب تاني. / Too many requests, try again in a minute.' }) }}",
+        "options": {
+          "responseCode": "={{ $json.reason === 'unauthorized' ? 401 : 429 }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "fbd977fe-32db-4527-b26d-8889dccaf01f",
+      "name": "Respond - Denied",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1152,
+        768
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook - Chat Page": {
+      "main": [
+        [
+          {
+            "node": "Respond - HTML Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook - Ask": {
+      "main": [
+        [
+          {
+            "node": "Prepare Input",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Input": {
+      "main": [
+        [
+          {
+            "node": "Rate Limit Check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Agent (Workflow 1c)": {
+      "main": [
+        [
+          {
+            "node": "Respond - JSON",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rate Limit Check": {
+      "main": [
+        [
+          {
+            "node": "Gate",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gate": {
+      "main": [
+        [
+          {
+            "node": "Allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Allowed?": {
+      "main": [
+        [
+          {
+            "node": "Run Agent (Workflow 1c)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond - Denied",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "lcK3SW7W3K3qgLao",
+    "timezone": "Africa/Cairo",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "2895edcc-6f28-4bc3-afbf-8428e1e1be1f",
+  "meta": {
+    "instanceId": "dfe7b25917327334bded12bd4de16a2d323ceeac70cd3d3f2ea93c4d5b7ffba1"
+  },
+  "nodeGroups": [],
+  "id": "49esZjZ96GxZmI8s",
+  "tags": []
+}

@@ -1,0 +1,319 @@
+{
+  "name": "6 slack Daily Anomaly Alert (Anomaly Agent)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "f12fdd3b-8888-4f87-8954-5bfca31c1eeb",
+      "name": "Daily 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -368,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH w AS (SELECT g AS k, current_date-(g+1)*30 AS s, current_date-g*30 AS e FROM generate_series(0,12) g)\nSELECT w.k, ROUND(SUM(v.revenue),2) AS revenue, ROUND(SUM(v.profit),2) AS profit, COUNT(DISTINCT v.order_id) AS orders\nFROM w JOIN v_sales v ON v.order_date >= w.s AND v.order_date < w.e\nWHERE v.status <> 'cancelled' GROUP BY w.k ORDER BY w.k;",
+        "options": {}
+      },
+      "id": "9f85aedf-0690-4f62-aae9-c57525267274",
+      "name": "Window Metrics",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        -128,
+        288
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "dmLNMz7O8ucACPSI",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// k=0 is the last 30 days, k>=1 are 12 previous 30-day windows (history)\nconst COOLDOWN_DAYS = 7; // do not repeat an alert for the same metric + direction more often than this\nconst rows = $input.all().map(i => i.json);\nconst cur = rows.find(r => Number(r.k) === 0);\nconst hist = rows.filter(r => Number(r.k) >= 1);\nif (!cur || hist.length < 4) throw new Error('Anomaly check skipped: not enough history (need the last 30 days + at least 4 previous 30-day windows).');\nconst out = [];\nfor (const key of ['revenue', 'profit', 'orders']) {\n  const v = hist.map(r => Number(r[key])); const n = v.length;\n  const mean = v.reduce((a, b) => a + b, 0) / n;\n  const sd = Math.sqrt(v.reduce((a, b) => a + (b - mean) ** 2, 0) / (n - 1)) || 1;\n  const c = Number(cur[key]); const z = (c - mean) / sd; const pct = (c - mean) / mean * 100;\n  if (Math.abs(z) >= 2 && Math.abs(pct) >= 10) out.push({ metric: key, last_30_days: c, history_average: +mean.toFixed(2), change_pct: +pct.toFixed(1), z_score: +z.toFixed(2), direction: c > mean ? 'spike' : 'drop' });\n}\n// Cooldown (kept in workflow static data; skipped in manual test runs so a test always alerts)\nconst store = $getWorkflowStaticData('global');\nstore.lastAlert = store.lastAlert || {};\nconst isTest = $execution.mode === 'test';\nconst keyOf = a => a.metric + ':' + a.direction;\nconst now = Date.now();\nif (!isTest) for (const k of Object.keys(store.lastAlert)) if (!out.some(a => keyOf(a) === k)) delete store.lastAlert[k]; // recovered -> can alert again right away\nconst fresh = out.filter(a => isTest || !store.lastAlert[keyOf(a)] || now - store.lastAlert[keyOf(a)] > COOLDOWN_DAYS * 864e5);\nif (fresh.length === 0) return []; // nothing anomalous, or already alerted recently: stop here\nif (!isTest) out.forEach(a => { store.lastAlert[keyOf(a)] = now; });\nreturn [{ json: { anomalies: out } }];"
+      },
+      "id": "077dd48a-7ead-4c41-83d4-6acd97a73882",
+      "name": "Detect Anomalies",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        96,
+        288
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT 'region' AS dim, region AS name,\n  ROUND(COALESCE(SUM(revenue) FILTER (WHERE order_date >= current_date-30),0),2) AS last_30_days,\n  ROUND(COALESCE(SUM(revenue) FILTER (WHERE order_date < current_date-30),0),2) AS previous_30_days\nFROM v_sales WHERE status <> 'cancelled' AND order_date >= current_date-60 AND order_date < current_date GROUP BY region\nUNION ALL\nSELECT 'category', category,\n  ROUND(COALESCE(SUM(revenue) FILTER (WHERE order_date >= current_date-30),0),2),\n  ROUND(COALESCE(SUM(revenue) FILTER (WHERE order_date < current_date-30),0),2)\nFROM v_sales WHERE status <> 'cancelled' AND order_date >= current_date-60 AND order_date < current_date GROUP BY category;",
+        "options": {}
+      },
+      "id": "f9ab7671-11fc-4631-a348-e2560e7361b4",
+      "name": "Breakdown Query",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        544,
+        208
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "dmLNMz7O8ucACPSI",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Precompute every difference/percentage here so the AI only quotes numbers and never calculates them\nconst anomalies = $('Detect Anomalies').first().json.anomalies\n  .map(a => ({ ...a, change_abs: +(a.last_30_days - a.history_average).toFixed(2) }));\nconst breakdown = $input.all().map(i => i.json).map(r => {\n  const last = Number(r.last_30_days), prev = Number(r.previous_30_days);\n  return { dim: r.dim, name: r.name, last_30_days: last, previous_30_days: prev, change: +(last - prev).toFixed(2), change_pct: prev > 0 ? +(((last - prev) / prev) * 100).toFixed(1) : null };\n}).sort((a, b) => Math.abs(b.change) - Math.abs(a.change));\nconst facts = { anomalies, breakdown_revenue: breakdown };\nreturn [{ json: { facts, facts_text: JSON.stringify(facts) } }];"
+      },
+      "id": "84181554-2707-42e6-bb02-1d5b291b8c8a",
+      "name": "Prepare Facts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        752,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT text FROM prompt_library WHERE name = 'anomaly_analyst' AND active ORDER BY version DESC LIMIT 1;",
+        "options": {}
+      },
+      "id": "95b753f6-17b1-4992-a0b1-e6683b2d7f37",
+      "name": "Load Prompt (Prompt Library)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        976,
+        208
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "postgres": {
+          "id": "dmLNMz7O8ucACPSI",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=FACTS:\n{{ $('Prepare Facts').first().json.facts_text }}",
+        "messages": {
+          "messageValues": [
+            {
+              "message": "={{ $json.text }}"
+            }
+          ]
+        }
+      },
+      "id": "bc221a86-9f72-426a-a493-2534fcec175e",
+      "name": "Anomaly Analyst (LLM)",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.5,
+      "position": [
+        1200,
+        208
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "6d908f1d-348a-4ece-a29d-78c279bb285a",
+      "name": "Gemini - Anomaly",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        416
+      ],
+      "credentials": {
+        "googlePalmApi": {
+          "id": "P7bpFAbk0SyrNrDH",
+          "name": "Google Gemini(PaLM) Api account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Reviewer: numbers in the alert must exist in FACTS; otherwise send a plain deterministic alert instead\nconst facts = $('Prepare Facts').first().json.facts;\nconst j = $input.first().json;\nconst text = j.error ? '' : String(j.text || ''); // the AI step failed or returned nothing -> empty text -> fallback\nconst norm = s => String(s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g, '.').replace(/٬/g, ',');\nconst nums = s => (norm(s).match(/\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?/g) || []).map(x => Number(x.replace(/,/g, '')));\nconst allowed = nums(JSON.stringify(facts)).concat(nums(JSON.stringify(facts)).map(Math.abs));\nconst bad = nums(text).filter(n => !(Number.isInteger(n) && n <= 10) && !allowed.some(a => Math.abs(n - Math.abs(a)) <= Math.max(0.011, 0.001 * Math.abs(a))));\nconst ok = text.trim().length > 0 && bad.length === 0;\nconst summary = facts.anomalies.map(a => `• ${a.metric}: ${a.direction} - last 30 days = ${a.last_30_days} vs average ${a.history_average} (${a.change_pct}%)`).join('\\n');\nconst msg = ok ? text : summary + '\\n(automatic summary - AI explanation ' + (text.trim() ? 'failed number verification' : 'unavailable') + ')';\nreturn [{ json: { message: '🚨 *Anomaly alert*\\n' + msg + (ok ? '\\n_Verified against the data._' : ''), verified: ok } }];"
+      },
+      "id": "856d5b32-f93d-49e9-9211-9050c9d6c152",
+      "name": "Reviewer (verify numbers)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1536,
+        208
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0CQTB971GU",
+          "mode": "list",
+          "cachedResultName": "alerts"
+        },
+        "text": "={{ $json.message }}",
+        "otherOptions": {}
+      },
+      "id": "ddd914df-0a05-4fd5-81e1-db305526c520",
+      "name": "Slack - Anomaly Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1760,
+        208
+      ],
+      "webhookId": "e2dcc878-bee3-40d3-8f8c-c004475444cb",
+      "credentials": {
+        "slackApi": {
+          "id": "MnUxNi6c6tP7q6XJ",
+          "name": "Slack account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gemini - Anomaly": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Anomaly Analyst (LLM)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily 08:00": {
+      "main": [
+        [
+          {
+            "node": "Window Metrics",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Window Metrics": {
+      "main": [
+        [
+          {
+            "node": "Detect Anomalies",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Anomalies": {
+      "main": [
+        [
+          {
+            "node": "Breakdown Query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Breakdown Query": {
+      "main": [
+        [
+          {
+            "node": "Prepare Facts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Facts": {
+      "main": [
+        [
+          {
+            "node": "Load Prompt (Prompt Library)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Prompt (Prompt Library)": {
+      "main": [
+        [
+          {
+            "node": "Anomaly Analyst (LLM)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anomaly Analyst (LLM)": {
+      "main": [
+        [
+          {
+            "node": "Reviewer (verify numbers)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reviewer (verify numbers)": {
+      "main": [
+        [
+          {
+            "node": "Slack - Anomaly Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "Africa/Cairo",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false,
+    "errorWorkflow": "aOQ0f25AFtdl4Mlw"
+  },
+  "versionId": "c45d64fe-9999-4476-9b86-fa45c4c5facb",
+  "meta": {
+    "instanceId": "dfe7b25917327334bded12bd4de16a2d323ceeac70cd3d3f2ea93c4d5b7ffba1"
+  },
+  "nodeGroups": [],
+  "id": "UYTcBvXTBtAFCHBn",
+  "tags": []
+}
